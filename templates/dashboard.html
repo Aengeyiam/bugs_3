@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>耳机评论分析中控系统</title>
+<style>
+  /* ===== Reset & Base ===== */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    background: #0f1923;
+    color: #e4e8ec;
+    display: flex;
+    min-height: 100vh;
+  }
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: #1a2733; }
+  ::-webkit-scrollbar-thumb { background: #3a5366; border-radius: 3px; }
+
+  /* ===== Sidebar ===== */
+  .sidebar {
+    width: 280px;
+    min-width: 280px;
+    background: linear-gradient(180deg, #141e2a 0%, #0f1923 100%);
+    border-right: 1px solid #1e3040;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    position: sticky;
+    top: 0;
+    overflow-y: auto;
+    z-index: 100;
+  }
+  .sidebar-header {
+    padding: 24px 20px 16px;
+    border-bottom: 1px solid #1e3040;
+  }
+  .sidebar-header .logo {
+    font-size: 20px;
+    font-weight: 700;
+    background: linear-gradient(135deg, #00d4aa, #40a9ff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .sidebar-header .subtitle {
+    font-size: 12px;
+    color: #5a7a8c;
+    margin-top: 4px;
+  }
+  .sidebar-section {
+    padding: 12px 0;
+    border-bottom: 1px solid rgba(30,48,64,0.5);
+  }
+  .sidebar-section-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: #4a6a7c;
+    padding: 4px 20px 8px;
+    font-weight: 600;
+  }
+  .sidebar-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 10px 20px;
+    border: none;
+    background: transparent;
+    color: #b0c4d0;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: left;
+    font-family: inherit;
+    border-left: 3px solid transparent;
+  }
+  .sidebar-btn:hover {
+    background: rgba(64,169,255,0.08);
+    color: #e4e8ec;
+    border-left-color: #40a9ff;
+  }
+  .sidebar-btn:active { background: rgba(64,169,255,0.15); }
+  .sidebar-btn .icon { font-size: 18px; width: 24px; text-align: center; flex-shrink: 0; }
+  .sidebar-btn .tag {
+    font-size: 10px;
+    background: #00d4aa;
+    color: #0f1923;
+    padding: 2px 6px;
+    border-radius: 8px;
+    margin-left: auto;
+    font-weight: 600;
+  }
+  .sidebar-btn.primary {
+    background: linear-gradient(135deg, #00d4aa20, #40a9ff20);
+    color: #00d4aa;
+    font-weight: 600;
+    border-left-color: #00d4aa;
+    margin: 8px 12px;
+    border-radius: 8px;
+    width: calc(100% - 24px);
+  }
+  .sidebar-btn.primary:hover {
+    background: linear-gradient(135deg, #00d4aa30, #40a9ff30);
+  }
+
+  /* ===== Capture Section ===== */
+  .sidebar-section.capture-section {
+    background: linear-gradient(135deg, #1a2a1a, #1a2733);
+    border-bottom: 1px solid #00d4aa30;
+    padding-bottom: 16px;
+  }
+  .capture-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px;
+    margin: 4px 12px;
+    background: #1a2733;
+    border-radius: 10px;
+    border: 1px solid #2a4050;
+  }
+  .capture-toggle .label {
+    font-size: 13px;
+    color: #b0c4d0;
+    font-weight: 600;
+  }
+  .capture-toggle .switch {
+    position: relative;
+    width: 48px; height: 26px;
+    flex-shrink: 0;
+  }
+  .capture-toggle .switch input { opacity: 0; width: 0; height: 0; }
+  .capture-toggle .slider {
+    position: absolute; inset: 0;
+    background: #2a4050;
+    border-radius: 26px;
+    cursor: pointer;
+    transition: 0.3s;
+    border: 2px solid #3a5366;
+  }
+  .capture-toggle .slider:before {
+    content: ""; position: absolute;
+    width: 18px; height: 18px;
+    left: 2px; bottom: 2px;
+    background: #5a7a8c;
+    border-radius: 50%;
+    transition: 0.3s;
+  }
+  .capture-toggle input:checked + .slider { background: #00d4aa40; border-color: #00d4aa; }
+  .capture-toggle input:checked + .slider:before {
+    transform: translateX(22px);
+    background: #00d4aa;
+    box-shadow: 0 0 8px #00d4aa;
+  }
+  .capture-status {
+    font-size: 11px;
+    color: #5a7a8c;
+    padding: 4px 16px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .capture-stats {
+    display: flex; gap: 8px; padding: 0 16px; flex-wrap: wrap;
+  }
+  .capture-stats .cap-stat {
+    background: #15202b;
+    border: 1px solid #1e3040;
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 11px;
+    color: #6a8a9c;
+    flex: 1; min-width: 80px; text-align: center;
+  }
+  .capture-stats .cap-stat .val { font-size: 16px; font-weight: 700; color: #c0d4e0; }
+  .capture-pulse {
+    display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    background: #e74c3c;
+    animation: pulse 1.5s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(1.5); }
+  }
+  .capture-pulse.active { background: #00d4aa; box-shadow: 0 0 6px #00d4aa; }
+
+  /* sidebar status bar */
+  .sidebar-status {
+    margin-top: auto;
+    padding: 16px 20px;
+    border-top: 1px solid #1e3040;
+    font-size: 12px;
+    color: #5a7a8c;
+  }
+  .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+  .status-dot.ok { background: #00d4aa; box-shadow: 0 0 6px #00d4aa; }
+  .status-dot.warn { background: #f39c12; }
+  .status-dot.err { background: #e74c3c; }
+
+  /* ===== Main Content ===== */
+  .main {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px 28px;
+    height: 100vh;
+  }
+  .main-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+  }
+  .main-header h1 {
+    font-size: 26px;
+    font-weight: 700;
+    color: #e4e8ec;
+  }
+  .stats-bar {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+  .stat-card {
+    background: linear-gradient(135deg, #1a2733 0%, #15202b 100%);
+    border: 1px solid #1e3040;
+    border-radius: 12px;
+    padding: 16px 20px;
+    min-width: 140px;
+    flex: 1;
+  }
+  .stat-card .stat-value {
+    font-size: 28px;
+    font-weight: 700;
+    background: linear-gradient(135deg, #40a9ff, #00d4aa);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .stat-card .stat-label { font-size: 12px; color: #5a7a8c; margin-top: 4px; }
+
+  .empty-state {
+    text-align: center;
+    padding: 80px 20px;
+    color: #4a6a7c;
+  }
+  .empty-state .emoji { font-size: 64px; margin-bottom: 16px; }
+  .empty-state h2 { font-size: 22px; margin-bottom: 8px; color: #6a8a9c; }
+  .empty-state p { font-size: 14px; max-width: 400px; margin: 0 auto; line-height: 1.6; }
+
+  /* ===== Chart Grid ===== */
+  .chart-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(480px, 1fr));
+    gap: 20px;
+  }
+  .chart-card {
+    background: #1a2733;
+    border: 1px solid #1e3040;
+    border-radius: 14px;
+    overflow: hidden;
+    transition: all 0.3s;
+    animation: slideIn 0.4s ease;
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .chart-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    border-bottom: 1px solid #1e3040;
+    background: #15202b;
+  }
+  .chart-card-header h3 {
+    font-size: 15px;
+    font-weight: 600;
+    color: #c0d4e0;
+  }
+  .chart-card-header .actions {
+    display: flex;
+    gap: 8px;
+  }
+  .chart-card-header .actions button {
+    background: transparent;
+    border: 1px solid #2a4050;
+    color: #5a7a8c;
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 12px;
+    transition: all 0.2s;
+  }
+  .chart-card-header .actions button:hover {
+    background: #e74c3c20;
+    border-color: #e74c3c;
+    color: #e74c3c;
+  }
+  .chart-card-body {
+    padding: 16px;
+    display: flex;
+    justify-content: center;
+    background: #fff;
+  }
+  .chart-card-body img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 4px;
+  }
+
+  /* ===== Hot Comments Table ===== */
+  .chart-card-body.table-mode {
+    background: #1a2733;
+    padding: 0;
+    display: block;
+  }
+  .comments-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .comments-table th {
+    background: #15202b;
+    color: #6a8a9c;
+    font-weight: 600;
+    padding: 10px 14px;
+    text-align: left;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .comments-table td {
+    padding: 10px 14px;
+    border-bottom: 1px solid #1e3040;
+    color: #c0d4e0;
+  }
+  .comments-table tr:hover td { background: #15202b; }
+  .comments-table .likes-badge {
+    background: #ff980022;
+    color: #ff9800;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: 12px;
+  }
+
+  /* ===== Loading ===== */
+  .loading-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(15,25,35,0.7);
+    z-index: 999;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .loading-overlay.show { display: flex; }
+  .spinner {
+    width: 48px; height: 48px;
+    border: 4px solid #1e3040;
+    border-top-color: #40a9ff;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { color: #6a8a9c; font-size: 14px; }
+
+  /* ===== Toast ===== */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: #e74c3c;
+    color: #fff;
+    padding: 12px 20px;
+    border-radius: 10px;
+    font-size: 14px;
+    z-index: 1000;
+    animation: toastIn 0.3s ease;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  }
+  @keyframes toastIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .toast.success { background: #27ae60; }
+
+  /* ===== Lightbox ===== */
+  .lightbox-overlay {
+    display: none;
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 2000;
+    justify-content: center; align-items: center;
+    cursor: zoom-out;
+    animation: fadeIn 0.2s ease;
+  }
+  .lightbox-overlay.show { display: flex; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .lightbox-overlay img {
+    max-width: 92vw; max-height: 92vh;
+    border-radius: 8px;
+    box-shadow: 0 16px 48px rgba(0,0,0,0.6);
+    cursor: default;
+  }
+  .lightbox-close {
+    position: fixed; top: 20px; right: 28px;
+    font-size: 36px; color: #aaa; cursor: pointer;
+    z-index: 2001; line-height: 1;
+    transition: color 0.2s;
+  }
+  .lightbox-close:hover { color: #fff; }
+  .chart-card-body img { cursor: zoom-in; }
+
+  /* ===== Full Width Expander ===== */
+  .chart-card.full-width { grid-column: 1 / -1; }
+  .chart-card-body.table-mode .comments-table th:first-child,
+  .chart-card-body.table-mode .comments-table td:first-child { padding-left: 18px; }
+  .chart-card-body.table-mode .comments-table th:last-child,
+  .chart-card-body.table-mode .comments-table td:last-child { padding-right: 18px; }
+
+  /* ===== Responsive ===== */
+  @media (max-width: 900px) {
+    body { flex-direction: column; }
+    .sidebar { width: 100%; min-width: unset; height: auto; position: relative; border-right: none; border-bottom: 1px solid #1e3040; }
+    .main { height: auto; padding: 16px; }
+    .chart-grid { grid-template-columns: 1fr; }
+    .stats-bar { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== Sidebar ===== -->
+<aside class="sidebar">
+  <div class="sidebar-header">
+    <div class="logo">🎧 耳机评论分析中控</div>
+    <div class="subtitle">Headphone Review Analysis Hub</div>
+  </div>
+
+  <div class="sidebar-section capture-section">
+    <div class="sidebar-section-title">📡 数据采集</div>
+    <div class="capture-toggle">
+      <span class="label" id="captureToggleLabel">开始采集</span>
+      <label class="switch">
+        <input type="checkbox" id="captureSwitch" onchange="toggleCapture()">
+        <span class="slider"></span>
+      </label>
+    </div>
+    <div class="capture-status" id="captureStatus">
+      <span class="capture-pulse" id="capturePulse"></span>
+      <span id="captureStatusText">采集已停止</span>
+    </div>
+    <div class="capture-stats" id="captureStats">
+      <div class="cap-stat">
+        <div class="val" id="capTotal">--</div>
+        <div>已采集</div>
+      </div>
+      <div class="cap-stat">
+        <div class="val" id="capSinceStart">--</div>
+        <div>本轮新增</div>
+      </div>
+      <div class="cap-stat">
+        <div class="val" id="capElapsed">--</div>
+        <div>运行时间</div>
+      </div>
+    </div>
+    <button class="sidebar-btn" onclick="showProxyHelp()" style="font-size:12px;padding:6px 16px;gap:6px;">
+      <span class="icon">🔑</span> 证书安装说明
+    </button>
+    <button class="sidebar-btn" onclick="forceResetCapture()" style="font-size:12px;padding:6px 16px;gap:6px;color:#f39c12;">
+      <span class="icon">⚠</span> 强制重置采集
+    </button>
+  </div>
+
+  <div class="sidebar-section">
+    <div class="sidebar-section-title">数据管理</div>
+    <button class="sidebar-btn primary" onclick="runClean()">
+      <span class="icon">🔄</span> 执行评论清洗
+    </button>
+    <button class="sidebar-btn" onclick="clearAllData()" style="font-size:12px;padding:6px 16px;gap:6px;color:#e74c3c;">
+      <span class="icon">🗑</span> 清空全部数据
+    </button>
+    <div style="padding:2px 16px;">
+      <span style="font-size:10px;color:#3a5366;" id="sessionInfoText">尚未清洗数据</span>
+    </div>
+  </div>
+
+  <div class="sidebar-section">
+    <div class="sidebar-section-title">📊 基础分析</div>
+    <button class="sidebar-btn" onclick="loadChart('wordcloud', {algo:'tfidf',topk:50}, 'wordcloud-tfidf50')">
+      <span class="icon">☁️</span> 词云 (TF-IDF)
+    </button>
+    <button class="sidebar-btn" onclick="loadChart('wordcloud', {algo:'textrank',topk:50}, 'wordcloud-textrank50')">
+      <span class="icon">☁️</span> 词云 (TextRank)
+    </button>
+    <button class="sidebar-btn" onclick="loadChart('sentiment', {}, 'sentiment')">
+      <span class="icon">📊</span> 情感柱状图
+    </button>
+    <button class="sidebar-btn" onclick="loadChart('topic', {}, 'topic')">
+      <span class="icon">🥧</span> 话题占比分析
+    </button>
+    <button class="sidebar-btn" onclick="loadChart('topic_sentiment', {}, 'topic_sentiment')">
+      <span class="icon">🔀</span> 话题×情感交叉
+    </button>
+    <button class="sidebar-btn" onclick="loadChart('hot_comments', {n:10}, 'hot10')">
+      <span class="icon">🔥</span> 热门评论 Top10
+    </button>
+  </div>
+
+  <div class="sidebar-section">
+    <div class="sidebar-section-title">🔬 深度分析</div>
+    <button class="sidebar-btn" onclick="loadChart('wordcloud', {algo:'tfidf',topk:50,weighted:1}, 'wordcloud-weighted')">
+      <span class="icon">⭐</span> 点赞加权词云
+    </button>
+    <button class="sidebar-btn" onclick="loadChart('likes_sentiment', {}, 'likes_sentiment')">
+      <span class="icon">🔵</span> 点赞-情感关联
+    </button>
+    <button class="sidebar-btn" onclick="loadChart('sentiment_timeline', {}, 'sentiment_timeline')">
+      <span class="icon">📉</span> 情感趋势时间线
+    </button>
+  </div>
+
+  <div class="sidebar-status">
+    <span class="status-dot" id="statusDot"></span>
+    <span id="statusText">检查数据状态...</span><br>
+    <span id="statusDetail" style="color:#3a5366;"></span>
+  </div>
+</aside>
+
+<!-- ===== Main Content ===== -->
+<main class="main">
+  <div class="main-header">
+    <h1>📋 分析面板</h1>
+    <button onclick="clearAllCharts()" style="background:#1a2733;color:#5a7a8c;border:1px solid #2a4050;padding:8px 16px;border-radius:8px;cursor:pointer;font-size:13px;font-family:inherit;">🗑 清空所有图表</button>
+  </div>
+
+  <!-- Stats Bar -->
+  <div class="stats-bar" id="statsBar">
+    <div class="stat-card"><div class="stat-value" id="statTotal">--</div><div class="stat-label">总评论数</div></div>
+    <div class="stat-card"><div class="stat-value" id="statPlatforms">--</div><div class="stat-label">平台数</div></div>
+    <div class="stat-card"><div class="stat-value" id="statTotalLikes">--</div><div class="stat-label">总点赞数</div></div>
+    <div class="stat-card"><div class="stat-value" id="statAvgLikes">--</div><div class="stat-label">平均点赞</div></div>
+    <div class="stat-card"><div class="stat-value" id="statDateRange" style="font-size:13px;">--</div><div class="stat-label">时间范围</div></div>
+  </div>
+
+  <!-- Chart Grid -->
+  <div class="chart-grid" id="chartGrid">
+    <div class="empty-state" id="emptyState">
+      <div class="emoji">🎧</div>
+      <h2>欢迎使用耳机评论分析中控系统</h2>
+      <p>点击左侧菜单中的分析项目开始。每个分析结果将即时显示在此面板中，并累积堆叠展示。</p>
+    </div>
+  </div>
+</main>
+
+<!-- Loading Overlay -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="spinner"></div>
+  <div class="loading-text" id="loadingText">正在分析...</div>
+</div>
+
+<script>
+// ===== State =====
+let chartIdCounter = 0;
+let loadedChartKeys = {};  // 去重: key -> cardId
+let currentSessionLabel = '';  // 当前清洗批次标记
+
+// ===== Init =====
+document.addEventListener('DOMContentLoaded', () => {
+  checkStatus();
+  checkCaptureStatus();
+  checkSession();
+  setInterval(checkCaptureStatus, 3000);
+});
+
+async function checkSession() {
+  try {
+    const res = await fetch('/api/session');
+    const data = await res.json();
+    if (data.ok && data.session && data.session.last_clean_time) {
+      updateSessionLabel(data.session);
+    }
+  } catch(e) {}
+}
+
+function updateSessionLabel(session) {
+  if (session.clean_times && session.clean_times.length > 0) {
+    const last = session.clean_times[session.clean_times.length - 1];
+    currentSessionLabel = `第${last[0]}次清洗 · ${last[1]}`;
+    document.getElementById('sessionInfoText').textContent =
+      `📌 ${currentSessionLabel} (共${session.clean_count}次)`;
+  }
+}
+
+async function checkStatus() {
+  try {
+    const res = await fetch('/api/status');
+    const data = await res.json();
+    updateStatusBar(data);
+  } catch (e) {
+    document.getElementById('statusDot').className = 'status-dot err';
+    document.getElementById('statusText').textContent = '服务器连接失败';
+  }
+}
+
+function updateStatusBar(data) {
+  const dot = document.getElementById('statusDot');
+  const text = document.getElementById('statusText');
+  const detail = document.getElementById('statusDetail');
+
+  if (data.has_cleaned && data.summary) {
+    dot.className = 'status-dot ok';
+    text.textContent = '数据就绪';
+    detail.textContent = `${data.summary.total_comments} 条评论可用`;
+    // 填充统计卡片
+    const s = data.summary;
+    document.getElementById('statTotal').textContent = s.total_comments;
+    document.getElementById('statPlatforms').textContent = Object.keys(s.platforms || {}).length;
+    document.getElementById('statTotalLikes').textContent = s.total_likes ?? '--';
+    document.getElementById('statAvgLikes').textContent = s.avg_likes ?? '--';
+    document.getElementById('statDateRange').textContent = s.date_range ?? '--';
+    document.getElementById('statDateRange').style.fontSize = (s.date_range && s.date_range.length > 16) ? '11px' : '13px';
+  } else if (data.has_raw && !data.has_cleaned) {
+    dot.className = 'status-dot warn';
+    text.textContent = '待清洗';
+    detail.textContent = '原始数据存在，请先执行评论清洗';
+  } else {
+    dot.className = 'status-dot err';
+    text.textContent = '无数据';
+    detail.textContent = '请先通过mitmproxy采集评论数据';
+  }
+}
+
+// ===== Loading =====
+function showLoading(text) {
+  document.getElementById('loadingText').textContent = text || '正在分析...';
+  document.getElementById('loadingOverlay').classList.add('show');
+}
+function hideLoading() {
+  document.getElementById('loadingOverlay').classList.remove('show');
+}
+
+// ===== Toast =====
+function showToast(msg, success) {
+  const toast = document.createElement('div');
+  toast.className = 'toast' + (success ? ' success' : '');
+  toast.textContent = msg;
+  document.body.appendChild(toast);
+  setTimeout(() => toast.remove(), 3000);
+}
+
+// ===== Load Chart =====
+async function loadChart(endpoint, params, key) {
+  // 去重检查
+  const dedupKey = key || (endpoint + '|' + JSON.stringify(params));
+  if (loadedChartKeys[dedupKey]) {
+    const existingCard = document.getElementById(loadedChartKeys[dedupKey]);
+    if (existingCard) {
+      showToast('该分析已存在。如需刷新，请先移除旧图表，或在采集新数据并重新清洗后再分析。', true);
+      return;
+    }
+  }
+
+  showLoading('正在分析...');
+
+  // 构建 URL
+  let url = `/api/${endpoint}`;
+  if (params && Object.keys(params).length > 0) {
+    const qs = Object.entries(params)
+      .filter(([_,v]) => v !== undefined && v !== null && v !== '')
+      .map(([k,v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+      .join('&');
+    if (qs) url += '?' + qs;
+  }
+
+  try {
+    const res = await fetch(url);
+    const data = await res.json();
+
+    if (!data.ok) {
+      showToast(data.error || '分析失败');
+      hideLoading();
+      return;
+    }
+
+    if (data.image) {
+      addChartCard(data.title, 'image', data.image, dedupKey);
+    } else if (data.comments) {
+      addChartCard(data.title, 'table', data.comments, dedupKey);
+    }
+
+    // 延迟刷新状态
+    setTimeout(checkStatus, 500);
+  } catch (e) {
+    showToast('请求失败: ' + e.message);
+  }
+  hideLoading();
+}
+
+// ===== Add Chart Card =====
+function addChartCard(title, type, data, dedupKey) {
+  // 隐藏空状态
+  const emptyState = document.getElementById('emptyState');
+  if (emptyState) emptyState.style.display = 'none';
+
+  const id = 'chart-' + (++chartIdCounter);
+  const grid = document.getElementById('chartGrid');
+
+  // 如果有会话标记，在第一个图表前插入会话分隔线
+  if (currentSessionLabel && Object.keys(loadedChartKeys).length === 0) {
+    const divider = document.createElement('div');
+    divider.className = 'chart-card full-width';
+    divider.id = 'session-divider';
+    divider.style.background = 'linear-gradient(135deg, #00d4aa10, #40a9ff10)';
+    divider.style.border = '1px solid #00d4aa30';
+    divider.style.borderRadius = '10px';
+    divider.style.padding = '10px 20px';
+    divider.style.fontSize = '13px';
+    divider.style.color = '#00d4aa';
+    divider.style.fontWeight = '600';
+    divider.style.marginBottom = '4px';
+    divider.innerHTML = `📌 ${currentSessionLabel}`;
+    grid.appendChild(divider);
+  }
+
+  const card = document.createElement('div');
+  card.className = 'chart-card';
+  if (type === 'table') card.classList.add('full-width');
+  card.id = id;
+
+  // 记录去重
+  if (dedupKey) {
+    loadedChartKeys[dedupKey] = id;
+  }
+
+  let bodyHtml = '';
+  if (type === 'image') {
+    bodyHtml = `<img src="${data}" alt="${title}" />`;
+  } else if (type === 'table') {
+    bodyHtml = renderCommentsTable(data);
+  }
+
+  card.innerHTML = `
+    <div class="chart-card-header">
+      <h3>${title}</h3>
+      <div class="actions">
+        <button onclick="removeChart('${id}', '${(dedupKey||'').replace(/'/g, "\\'")}')" title="删除此图表">✕ 移除</button>
+      </div>
+    </div>
+    <div class="chart-card-body${type === 'table' ? ' table-mode' : ''}">
+      ${bodyHtml}
+    </div>
+  `;
+
+  grid.appendChild(card);
+  card.scrollIntoView({ behavior: 'smooth', block: 'end' });
+}
+
+function renderCommentsTable(comments) {
+  if (!comments || comments.length === 0) return '<p style="padding:20px;color:#5a7a8c;">暂无热门评论数据</p>';
+  let html = `<table class="comments-table">
+    <thead><tr><th>#</th><th>评论内容</th><th>👍 点赞</th><th>平台</th><th>时间</th></tr></thead><tbody>`;
+  comments.forEach((c, i) => {
+    const content = (c.content || '').length > 60 ? c.content.slice(0, 60) + '...' : (c.content || '');
+    html += `<tr>
+      <td>${i + 1}</td>
+      <td>${escapeHtml(content)}</td>
+      <td><span class="likes-badge">${c.likes}</span></td>
+      <td>${escapeHtml(c.platform || '--')}</td>
+      <td>${escapeHtml(c.time || '--')}</td>
+    </tr>`;
+  });
+  html += '</tbody></table>';
+  return html;
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// ===== Remove Chart =====
+function removeChart(id, dedupKey) {
+  const card = document.getElementById(id);
+  if (card) {
+    card.style.opacity = '0';
+    card.style.transform = 'scale(0.95)';
+    card.style.transition = 'all 0.3s';
+    setTimeout(() => {
+      card.remove();
+      // 清理去重记录
+      if (dedupKey && loadedChartKeys[dedupKey] === id) {
+        delete loadedChartKeys[dedupKey];
+      }
+      // 如果所有卡片都被移除，清理 session divider 并恢复空状态
+      cleanupSessionDivider();
+    }, 300);
+  }
+}
+
+// ===== Clear All Charts =====
+function clearAllCharts() {
+  const grid = document.getElementById('chartGrid');
+  const cards = grid.querySelectorAll('.chart-card');
+  cards.forEach((card, i) => {
+    setTimeout(() => {
+      card.style.opacity = '0';
+      card.style.transform = 'scale(0.95)';
+      card.style.transition = 'all 0.3s';
+      setTimeout(() => card.remove(), 300);
+    }, i * 50);
+  });
+  // 清空去重记录
+  loadedChartKeys = {};
+  // 恢复空状态
+  setTimeout(() => {
+    const divider = document.getElementById('session-divider');
+    if (divider) divider.remove();
+    if (grid.querySelectorAll('.chart-card').length === 0) {
+      const es = document.getElementById('emptyState');
+      if (es) es.style.display = '';
+    }
+  }, cards.length * 50 + 400);
+}
+
+function cleanupSessionDivider() {
+  const grid = document.getElementById('chartGrid');
+  const remainingCards = grid.querySelectorAll('.chart-card:not(#session-divider)');
+  if (remainingCards.length === 0) {
+    const divider = document.getElementById('session-divider');
+    if (divider) divider.remove();
+    const es = document.getElementById('emptyState');
+    if (es) es.style.display = '';
+  }
+}
+
+// ===== Run Clean =====
+async function runClean() {
+  showLoading('正在清洗评论数据...');
+  try {
+    const res = await fetch('/api/clean', { method: 'POST' });
+    const data = await res.json();
+    if (data.ok) {
+      showToast('评论清洗完成！', true);
+      updateStatusBar({has_raw: true, has_cleaned: true, summary: data.summary});
+      // 更新会话标记
+      if (data.session) {
+        updateSessionLabel(data.session);
+      }
+      // 清空旧图表（数据变了，旧分析已过时）
+      clearAllCharts();
+    } else {
+      showToast('清洗失败: ' + (data.error || '未知错误'));
+    }
+  } catch (e) {
+    showToast('请求失败: ' + e.message);
+  }
+  hideLoading();
+}
+
+// ===== Clear All Data =====
+async function clearAllData() {
+  if (!confirm('⚠️ 确认清空所有采集数据和清洗数据？\n\n这将删除 raw_comments.csv、cleaned_comments.csv 和所有 outputs 图表。\n此操作不可恢复！')) {
+    return;
+  }
+  showLoading('正在清空数据...');
+  try {
+    const res = await fetch('/api/clear_data', { method: 'POST' });
+    const data = await res.json();
+    if (data.ok) {
+      showToast('✅ ' + data.message, true);
+      // 重置所有UI状态
+      clearAllCharts();
+      document.getElementById('statTotal').textContent = '--';
+      document.getElementById('statPlatforms').textContent = '--';
+      document.getElementById('statTotalLikes').textContent = '--';
+      document.getElementById('statAvgLikes').textContent = '--';
+      document.getElementById('statDateRange').textContent = '--';
+      document.getElementById('capTotal').textContent = '--';
+      document.getElementById('capSinceStart').textContent = '--';
+      document.getElementById('capElapsed').textContent = '--';
+      document.getElementById('sessionInfoText').textContent = '尚未清洗数据';
+      currentSessionLabel = '';
+      // 清理 session divider
+      const divider = document.getElementById('session-divider');
+      if (divider) divider.remove();
+      updateStatusBar({has_raw: false, has_cleaned: false, summary: null});
+    } else {
+      showToast('清空失败: ' + (data.error || '未知错误'));
+    }
+  } catch (e) {
+    showToast('请求失败: ' + e.message);
+  }
+  hideLoading();
+}
+
+// ===== Capture Control =====
+let captureActive = false;
+let captureLocalTimer = null;    // setInterval 句柄
+let captureStartTime = null;     // 浏览器同步时的 Date.now()
+let captureBackendElapsed = 0;   // 同步时后端返回的 elapsed
+
+async function checkCaptureStatus() {
+  try {
+    const res = await fetch('/api/capture/status');
+    const data = await res.json();
+    updateCaptureUI(data);
+  } catch (e) { /* 静默失败 */ }
+}
+
+function updateCaptureUI(data) {
+  const wasActive = captureActive;
+  captureActive = data.running;
+
+  const sw = document.getElementById('captureSwitch');
+  const pulse = document.getElementById('capturePulse');
+  const statusText = document.getElementById('captureStatusText');
+  const label = document.getElementById('captureToggleLabel');
+
+  // 同步开关状态
+  if (sw.checked !== captureActive) {
+    sw.checked = captureActive;
+  }
+
+  // 启动 / 停止本地连续计时器
+  if (captureActive && !wasActive) {
+    // 刚启动：记录同步点和后端时间，启动本地 1s 滴答
+    captureStartTime = Date.now();
+    captureBackendElapsed = data.elapsed_seconds || 0;
+    startLocalTimer();
+  } else if (!captureActive && wasActive) {
+    // 刚停止：清除本地计时器
+    stopLocalTimer();
+    setTimeout(checkStatus, 800);
+  }
+
+  // 运行中时用后端数据校准基准（防止漂移）
+  if (captureActive) {
+    captureBackendElapsed = data.elapsed_seconds || 0;
+    captureStartTime = Date.now();
+  }
+
+  if (captureActive) {
+    label.textContent = '采集运行中';
+    label.style.color = '#00d4aa';
+    pulse.className = 'capture-pulse active';
+    statusText.textContent = `代理端口 ${data.port || 8080} · 127.0.0.1:${data.port || 8080}`;
+  } else {
+    label.textContent = '开始采集';
+    label.style.color = '#b0c4d0';
+    pulse.className = 'capture-pulse';
+    statusText.textContent = '采集已停止';
+    document.getElementById('capElapsed').textContent = '--';
+  }
+
+  document.getElementById('capTotal').textContent = data.total_raw_comments ?? '--';
+  document.getElementById('capSinceStart').textContent = data.new_since_start ?? '--';
+}
+
+function startLocalTimer() {
+  stopLocalTimer();
+  captureLocalTimer = setInterval(() => {
+    if (!captureActive) return;
+    const localElapsed = captureBackendElapsed + (Date.now() - captureStartTime) / 1000;
+    document.getElementById('capElapsed').textContent = formatElapsed(localElapsed);
+  }, 200); // 200ms 刷新，比 1s 更平滑
+}
+
+function stopLocalTimer() {
+  if (captureLocalTimer) {
+    clearInterval(captureLocalTimer);
+    captureLocalTimer = null;
+  }
+}
+
+function formatElapsed(sec) {
+  if (sec <= 0) return '0秒';
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return m > 0 ? `${m}分${s}秒` : `${s}秒`;
+}
+
+async function toggleCapture() {
+  const sw = document.getElementById('captureSwitch');
+  const shouldStart = sw.checked;
+
+  if (shouldStart) {
+    // 开始采集
+    showLoading('正在启动数据采集...');
+    try {
+      const res = await fetch('/api/capture/start', { method: 'POST' });
+      const data = await res.json();
+      if (data.ok) {
+        showToast('✅ 采集已启动！代理已设置: 127.0.0.1:' + data.port, true);
+        showToast('💡 提示：打开小红书/知乎浏览评论，然后回来分析！', true);
+        updateCaptureUI({ running: true, port: data.port, total_raw_comments: 0, new_since_start: 0, elapsed_seconds: 0 });
+      } else {
+        showToast('启动失败: ' + (data.error || '未知错误'));
+        sw.checked = false;
+      }
+    } catch (e) {
+      showToast('请求失败: ' + e.message);
+      sw.checked = false;
+    }
+    hideLoading();
+  } else {
+    // 停止采集
+    showLoading('正在停止数据采集...');
+    try {
+      const res = await fetch('/api/capture/stop', { method: 'POST' });
+      const data = await res.json();
+      if (data.ok) {
+        showToast(`✅ 采集已停止！本轮新增 ${data.new_comments_captured} 条评论`, true);
+        updateCaptureUI({ running: false, total_raw_comments: data.total_raw_comments, new_since_start: 0, elapsed_seconds: 0 });
+        // 刷新数据状态
+        setTimeout(checkStatus, 500);
+      } else {
+        showToast('停止失败: ' + (data.error || '未知错误'));
+        sw.checked = true;
+      }
+    } catch (e) {
+      showToast('请求失败: ' + e.message);
+      sw.checked = true;
+    }
+    hideLoading();
+  }
+}
+
+async function forceResetCapture() {
+  if (!confirm('⚠️ 强制重置采集状态？\n\n这将：\n• 终止所有 mitmdump 进程\n• 释放 8080 端口\n• 恢复系统代理\n\n适用于采集卡死、开关失灵等情况。')) {
+    return;
+  }
+  showLoading('正在强制重置采集状态...');
+  try {
+    const res = await fetch('/api/capture/reset', { method: 'POST' });
+    const data = await res.json();
+    if (data.ok) {
+      showToast('✅ ' + data.message, true);
+      // 重置 UI
+      captureActive = false;
+      stopLocalTimer();
+      updateCaptureUI({ running: false, total_raw_comments: 0, new_since_start: 0, elapsed_seconds: 0 });
+    } else {
+      showToast('重置失败: ' + (data.error || '未知错误'));
+    }
+  } catch (e) {
+    showToast('请求失败: ' + e.message);
+  }
+  hideLoading();
+}
+
+function showProxyHelp() {
+  // 创建一个帮助弹窗卡片
+  const id = 'chart-proxy-help';
+  // 先移除已有的
+  const existing = document.getElementById(id);
+  if (existing) { existing.remove(); return; }
+
+  const grid = document.getElementById('chartGrid');
+  const es = document.getElementById('emptyState');
+  if (es) es.style.display = 'none';
+
+  const card = document.createElement('div');
+  card.className = 'chart-card full-width';
+  card.id = id;
+  card.innerHTML = `
+    <div class="chart-card-header">
+      <h3>🔑 mitmproxy 证书安装指南</h3>
+      <div class="actions">
+        <button onclick="document.getElementById('${id}').remove()">✕ 关闭</button>
+      </div>
+    </div>
+    <div class="chart-card-body" style="background:#1a2733;display:block;padding:24px;color:#c0d4e0;font-size:14px;line-height:2;">
+      <p><strong>首次使用必须安装证书，否则无法抓取 HTTPS 流量！</strong></p>
+      <hr style="border-color:#1e3040;margin:12px 0;">
+      <p>1️⃣ 确认采集已启动（侧边栏开关打开）</p>
+      <p>2️⃣ 浏览器访问：<code style="background:#0f1923;padding:2px 8px;border-radius:4px;color:#00d4aa;">http://mitm.it</code></p>
+      <p>3️⃣ 点击对应平台的证书下载链接（Windows 通常是 <b>Windows</b> 图标）</p>
+      <p>4️⃣ 双击下载的 .cer 文件 → 安装证书 → <b>受信任的根证书颁发机构</b></p>
+      <p>5️⃣ 安装完成后，返回中控系统，即可开始采集</p>
+      <hr style="border-color:#1e3040;margin:12px 0;">
+      <p style="color:#f39c12;">⚠️ 提示：采集运行时，系统代理已自动设置为 127.0.0.1:8080</p>
+      <p style="color:#5a7a8c;">停止采集后，代理会自动恢复为原始设置</p>
+    </div>
+  `;
+  grid.appendChild(card);
+  card.scrollIntoView({ behavior: 'smooth', block: 'end' });
+}
+</script>
+
+<!-- Lightbox -->
+<div class="lightbox-overlay" id="lightbox" onclick="closeLightbox()">
+  <span class="lightbox-close" onclick="closeLightbox()">&times;</span>
+  <img id="lightboxImg" src="" alt="" onclick="event.stopPropagation()" />
+</div>
+
+<script>
+// Lightbox logic — 点击图表图片放大查看
+document.addEventListener('DOMContentLoaded', () => {
+  document.addEventListener('click', (e) => {
+    const img = e.target.closest('.chart-card-body img');
+    if (img && img.src) {
+      openLightbox(img.src);
+      e.stopPropagation();
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeLightbox();
+  });
+});
+
+function openLightbox(src) {
+  document.getElementById('lightboxImg').src = src;
+  document.getElementById('lightbox').classList.add('show');
+}
+function closeLightbox() {
+  document.getElementById('lightbox').classList.remove('show');
+}
+</script>
+
+</body>
+</html>
